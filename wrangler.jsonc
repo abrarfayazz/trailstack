@@ -1,0 +1,13 @@
+{
+  "name": "trailstack",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "."
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}

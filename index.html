@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07090d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TrailStack" />
+  <title>TrailStack — Long Exposure &amp; Star Trail Stacker</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="" class="brand-icon" />
+        <div class="brand-text">
+          <span class="brand-name">TrailStack</span>
+          <span class="brand-sub" id="statusSub">Local · Private · HEIC Ready</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="frame-pill hidden" id="framePill">0 / 0</span>
+        <button class="btn btn-ghost btn-sm hidden" id="btnAddMore" type="button" title="Add more photos">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="hide-xs">Add</span>
+        </button>
+        <button class="btn btn-primary btn-sm" id="btnExportOpen" type="button" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hidden file input -->
+    <input
+      id="fileInput"
+      type="file"
+      accept="image/*,.heic,.heif,.HEIC,.HEIF"
+      multiple
+      hidden
+    />
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left / Top Stage -->
+      <section class="stage-column">
+        <div class="stage" id="stage">
+          <!-- Empty / Drop State -->
+          <div class="empty-state" id="emptyState">
+            <div class="empty-card">
+              <div class="empty-orbit">
+                <svg width="56" height="56" viewBox="0 0 64 64" fill="none">
+                  <path d="M14 31A19 19 0 0 1 40 13" stroke="#7dd3fc" stroke-width="2.5" stroke-linecap="round"/>
+                  <path d="M49 23A19 19 0 0 1 43 44" stroke="#f5b971" stroke-width="2.2" stroke-linecap="round"/>
+                  <path d="M21 24A12 12 0 0 1 38 20" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+                  <circle cx="32" cy="32" r="2.5" fill="#fff7e6"/>
+                </svg>
+              </div>
+              <h1>Stack 30s shots into one seamless exposure</h1>
+              <p class="empty-desc">
+                Drop iPhone <strong>HEIC</strong>, JPEG, or PNG frames right here. Everything processes
+                on your device—no uploads, full detail.
+              </p>
+              <div class="empty-actions">
+                <button class="btn btn-primary btn-lg" id="btnChooseFiles" type="button">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                  Select Photos
+                </button>
+                <button class="btn btn-secondary btn-lg" id="btnLoadDemo" type="button">
+                  Try Demo Star Trails
+                </button>
+              </div>
+              <div class="empty-badges">
+                <span>HEIC / JPEG / PNG</span>
+                <span>Comet Trails</span>
+                <span>Gap Fill</span>
+                <span>Frame Toggle</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Canvas Viewer -->
+          <div class="viewer hidden" id="viewer">
+            <div class="canvas-wrap" id="canvasWrap">
+              <canvas id="resultCanvas"></canvas>
+
+              <!-- Compare single-frame layer -->
+              <div class="compare-layer hidden" id="compareLayer">
+                <canvas id="compareCanvas"></canvas>
+              </div>
+
+              <!-- Compare drag handle -->
+              <div class="compare-divider hidden" id="compareDivider" role="slider" aria-label="Before and after comparison" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+                <div class="compare-handle">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 3 12 9 6"/><polyline points="15 6 21 12 15 18"/></svg>
+                </div>
+                <span class="compare-tag compare-tag-left" id="compareLabelLeft">Single</span>
+                <span class="compare-tag compare-tag-right">Stacked</span>
+              </div>
+
+              <!-- Celestial Pole overlay for Pole-Arc gap fill -->
+              <div class="pole-marker hidden" id="poleMarker" title="Drag to set center of star rotation">
+                <div class="pole-ring"></div>
+                <div class="pole-dot"></div>
+                <span class="pole-label">Pole</span>
+              </div>
+            </div>
+
+            <!-- Floating Stage Controls -->
+            <div class="stage-toolbar">
+              <button class="chip" id="btnCompare" type="button" title="Compare single frame vs stacked">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+                <span>Compare</span>
+              </button>
+              <button class="chip" id="btnSingleView" type="button" title="Toggle viewing active single frame">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span id="singleViewLabel">Stack</span>
+              </button>
+              <button class="chip" id="btnPlacePole" type="button" title="Place celestial pole for curved gap filling">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+                <span>Set Pole</span>
+              </button>
+            </div>
+
+            <!-- Stage meta badge -->
+            <div class="stage-meta" id="stageMeta">—</div>
+
+            <!-- Progress overlay -->
+            <div class="progress-overlay hidden" id="progressOverlay">
+              <div class="progress-box">
+                <div class="spinner"></div>
+                <div class="progress-text" id="progressText">Processing…</div>
+                <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Drag-over highlight -->
+          <div class="drop-scrim hidden" id="dropScrim">
+            <div class="drop-scrim-inner">
+              <span>Drop photos to add frames</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Filmstrip below stage -->
+        <div class="filmstrip-bar hidden" id="filmstripBar">
+          <div class="filmstrip-head">
+            <span class="filmstrip-title">Frames <span class="muted" id="filmstripCount"></span></span>
+            <div class="filmstrip-quick">
+              <button class="link-btn" id="btnEnableAll" type="button">All On</button>
+              <button class="link-btn" id="btnFlagOutliers" type="button" title="Find and suggest bright outlier frames (cars, flashes)">Flag Outliers</button>
+              <button class="link-btn" id="btnSortFrames" type="button" title="Sort by capture time or name">Sort</button>
+            </div>
+          </div>
+          <div class="filmstrip" id="filmstrip" role="list"></div>
+        </div>
+      </section>
+
+      <!-- Right / Bottom Controls Panel -->
+      <aside class="inspector" id="inspector">
+        <nav class="tabs" role="tablist" aria-label="Controls">
+          <button class="tab active" role="tab" data-tab="stack" aria-selected="true" type="button">Stack</button>
+          <button class="tab" role="tab" data-tab="gaps" aria-selected="false" type="button">Gap Fill</button>
+          <button class="tab" role="tab" data-tab="adjust" aria-selected="false" type="button">Adjust</button>
+          <button class="tab" role="tab" data-tab="frames" aria-selected="false" type="button">Frames</button>
+        </nav>
+
+        <div class="panel-body">
+          <!-- STACK TAB -->
+          <div class="tab-panel active" id="tab-stack" role="tabpanel">
+            <div class="control-group">
+              <label class="group-label">Blend Mode</label>
+              <div class="mode-grid" id="blendModeGrid">
+                <button class="mode-card active" data-mode="lighten" type="button">
+                  <span class="mode-title">Lighten</span>
+                  <span class="mode-desc">Star trails &amp; fireworks</span>
+                </button>
+                <button class="mode-card" data-mode="average" type="button">
+                  <span class="mode-title">Average</span>
+                  <span class="mode-desc">Smooth water &amp; less noise</span>
+                </button>
+                <button class="mode-card" data-mode="screen" type="button">
+                  <span class="mode-title">Screen</span>
+                  <span class="mode-desc">Soft glow accumulation</span>
+                </button>
+                <button class="mode-card" data-mode="additive" type="button">
+                  <span class="mode-title">Additive</span>
+                  <span class="mode-desc">Boost faint light trails</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Strength slider for screen / additive -->
+            <div class="control-group hidden" id="blendStrengthGroup">
+              <div class="slider-row">
+                <label for="blendStrength">Blend Strength</label>
+                <span class="val" id="valBlendStrength">0.65</span>
+              </div>
+              <input id="blendStrength" type="range" min="0.1" max="1.5" step="0.05" value="0.65" />
+              <p class="hint">Lower this if highlights or the night sky start washing out.</p>
+            </div>
+
+            <!-- Comet Trails -->
+            <div class="control-group card-group" id="cometGroup">
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">Comet Trails</div>
+                  <div class="toggle-sub">Taper star streaks into glowing heads</div>
+                </div>
+                <label class="switch">
+                  <input id="cometEnabled" type="checkbox" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div class="sub-controls hidden" id="cometControls">
+                <div class="slider-row">
+                  <label for="cometFade">Tail Fade</label>
+                  <span class="val" id="valCometFade">78%</span>
+                </div>
+                <input id="cometFade" type="range" min="0.15" max="0.98" step="0.01" value="0.78" />
+
+                <div class="slider-row">
+                  <label for="cometCurve">Taper Curve</label>
+                  <span class="val" id="valCometCurve">1.4</span>
+                </div>
+                <input id="cometCurve" type="range" min="0.7" max="3.0" step="0.1" value="1.4" />
+
+                <div class="seg-control" id="cometDirection">
+                  <button type="button" class="seg active" data-dir="forward">Head at Newest</button>
+                  <button type="button" class="seg" data-dir="reverse">Head at Oldest</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Working Resolution -->
+            <div class="control-group">
+              <label class="group-label" for="workRes">Working Resolution</label>
+              <select id="workRes" class="select">
+                <option value="1280" selected>Fast Preview (1280px — best on iPhone)</option>
+                <option value="1920">HD Preview (1920px)</option>
+                <option value="2560">High Detail (2560px)</option>
+                <option value="0">Full Original (uses more memory)</option>
+              </select>
+              <p class="hint">Export lets you re-render at full resolution when you're done tweaking.</p>
+            </div>
+
+            <!-- Hot pixel cleanup -->
+            <div class="control-group">
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">Hot Pixel Cleanup</div>
+                  <div class="toggle-sub">Suppress lone colored sensor specks from 30s shots</div>
+                </div>
+                <label class="switch">
+                  <input id="hotPixelEnabled" type="checkbox" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- GAP FILL TAB -->
+          <div class="tab-panel" id="tab-gaps" role="tabpanel">
+            <div class="info-banner">
+              <strong>Shot with delays between exposures?</strong>
+              Pick a gap-fill method to connect dotted star trails without smearing the dark sky or foreground.
+            </div>
+
+            <!-- Method 1: Smart Bridge -->
+            <div class="control-group card-group">
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">Smart Bridge Fill</div>
+                  <div class="toggle-sub">Auto-connects short/medium gaps along trail direction</div>
+                </div>
+                <label class="switch">
+                  <input id="gapBridgeEnabled" type="checkbox" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div class="sub-controls hidden" id="gapBridgeControls">
+                <div class="slider-row">
+                  <label for="gapBridgeRadius">Max Gap Size</label>
+                  <span class="val" id="valGapBridgeRadius">8 px</span>
+                </div>
+                <input id="gapBridgeRadius" type="range" min="2" max="24" step="1" value="8" />
+
+                <div class="slider-row">
+                  <label for="gapBridgeThreshold">Sky Protection</label>
+                  <span class="val" id="valGapBridgeThreshold">26</span>
+                </div>
+                <input id="gapBridgeThreshold" type="range" min="8" max="80" step="1" value="26" />
+
+                <div class="slider-row">
+                  <label for="gapBridgeStrength">Blend Strength</label>
+                  <span class="val" id="valGapBridgeStrength">95%</span>
+                </div>
+                <input id="gapBridgeStrength" type="range" min="0.2" max="1" step="0.05" value="0.95" />
+                <p class="hint">Matches brightness &amp; color on opposite sides of each break so nearby stars don't falsely link.</p>
+              </div>
+            </div>
+
+            <!-- Method 2: Pole-Arc Fill -->
+            <div class="control-group card-group">
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">Pole-Arc Fill <span class="badge-pro">Large Gaps</span></div>
+                  <div class="toggle-sub">Rotates stars along their true circular arc around the celestial pole</div>
+                </div>
+                <label class="switch">
+                  <input id="gapArcEnabled" type="checkbox" />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+
+              <div class="sub-controls hidden" id="gapArcControls">
+                <button class="btn btn-secondary btn-block" id="btnPlacePolePanel" type="button">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+                  <span id="poleCoordsText">Position Pole on Photo (50%, 35%)</span>
+                </button>
+
+                <div class="toggle-row compact-toggle">
+                  <div>
+                    <div class="toggle-title sm">Auto-detect Gap Angle</div>
+                    <div class="toggle-sub">Estimates rotation &amp; direction between consecutive shots</div>
+                  </div>
+                  <label class="switch">
+                    <input id="gapArcAuto" type="checkbox" checked />
+                    <span class="switch-track"></span>
+                  </label>
+                </div>
+
+                <div id="gapArcManualGroup" class="hidden">
+                  <div class="slider-row">
+                    <label for="gapArcAngle">Arc Angle / Gap</label>
+                    <span class="val" id="valGapArcAngle">1.6°</span>
+                  </div>
+                  <input id="gapArcAngle" type="range" min="0.1" max="8.0" step="0.1" value="1.6" />
+                  <p class="hint" id="arcTimeHint">Earth rotates ~0.25°/min · 1.6° ≈ 6.4 min total per frame step.</p>
+
+                  <div class="seg-control" id="gapArcDir">
+                    <button type="button" class="seg active" data-dir="ccw">CCW (North)</button>
+                    <button type="button" class="seg" data-dir="cw">CW (South)</button>
+                  </div>
+                </div>
+
+                <div class="slider-row">
+                  <label for="gapArcThreshold">Star Threshold</label>
+                  <span class="val" id="valGapArcThreshold">34</span>
+                </div>
+                <input id="gapArcThreshold" type="range" min="12" max="110" step="2" value="34" />
+
+                <div class="slider-row">
+                  <label for="gapArcFade">Arc Opacity</label>
+                  <span class="val" id="valGapArcFade">90%</span>
+                </div>
+                <input id="gapArcFade" type="range" min="0.2" max="1.0" step="0.05" value="0.9" />
+                <p class="hint">Only bright pixels above the threshold rotate, keeping mountains &amp; trees rock solid.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- ADJUST TAB -->
+          <div class="tab-panel" id="tab-adjust" role="tabpanel">
+            <div class="control-group">
+              <div class="adjust-head">
+                <label class="group-label">Tone &amp; Sky Polish</label>
+                <button class="link-btn" id="btnResetAdjust" type="button">Reset</button>
+              </div>
+
+              <div class="slider-row">
+                <label for="adjExposure">Exposure</label>
+                <span class="val" id="valAdjExposure">0.00 EV</span>
+              </div>
+              <input id="adjExposure" type="range" min="-1.5" max="1.5" step="0.05" value="0" />
+
+              <div class="slider-row">
+                <label for="adjBlack">Sky Darkness (Black Level)</label>
+                <span class="val" id="valAdjBlack">0%</span>
+              </div>
+              <input id="adjBlack" type="range" min="0" max="0.45" step="0.01" value="0" />
+
+              <div class="slider-row">
+                <label for="adjContrast">Contrast</label>
+                <span class="val" id="valAdjContrast">0%</span>
+              </div>
+              <input id="adjContrast" type="range" min="-0.5" max="0.8" step="0.02" value="0" />
+
+              <div class="slider-row">
+                <label for="adjHighlights">Highlights</label>
+                <span class="val" id="valAdjHighlights">0%</span>
+              </div>
+              <input id="adjHighlights" type="range" min="-0.6" max="0.6" step="0.02" value="0" />
+
+              <div class="slider-row">
+                <label for="adjSaturation">Star Color (Saturation)</label>
+                <span class="val" id="valAdjSaturation">0%</span>
+              </div>
+              <input id="adjSaturation" type="range" min="-1.0" max="1.0" step="0.02" value="0" />
+
+              <div class="slider-row">
+                <label for="adjWarmth">Temperature</label>
+                <span class="val" id="valAdjWarmth">0</span>
+              </div>
+              <input id="adjWarmth" type="range" min="-0.5" max="0.5" step="0.02" value="0" />
+            </div>
+            <p class="hint">Adjustments are non-destructive and update instantly without re-stacking.</p>
+          </div>
+
+          <!-- FRAMES TAB -->
+          <div class="tab-panel" id="tab-frames" role="tabpanel">
+            <div class="control-group">
+              <div class="frames-actions">
+                <button class="btn btn-secondary btn-sm" id="btnAddFramesTab" type="button">+ Add Photos</button>
+                <button class="btn btn-secondary btn-sm" id="btnReverseFrames" type="button">Reverse</button>
+                <button class="btn btn-ghost btn-sm danger-text" id="btnClearFrames" type="button">Clear All</button>
+              </div>
+              <p class="hint" id="framesSummary">No frames loaded yet.</p>
+            </div>
+            <div class="frames-list" id="framesList"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Export Modal -->
+  <div class="modal-backdrop hidden" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="exportTitle">Export Final Exposure</h2>
+        <button class="icon-btn" id="btnExportClose" type="button" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="control-group">
+          <label class="group-label" for="exportFormat">Format</label>
+          <select id="exportFormat" class="select">
+            <option value="image/jpeg" selected>JPEG (small &amp; great for sharing)</option>
+            <option value="image/png">PNG (lossless maximum quality)</option>
+          </select>
+        </div>
+
+        <div class="control-group" id="exportQualityGroup">
+          <div class="slider-row">
+            <label for="exportQuality">JPEG Quality</label>
+            <span class="val" id="valExportQuality">95%</span>
+          </div>
+          <input id="exportQuality" type="range" min="0.7" max="1" step="0.01" value="0.95" />
+        </div>
+
+        <div class="control-group">
+          <label class="group-label" for="exportRes">Export Resolution</label>
+          <select id="exportRes" class="select">
+            <option value="current">Same as Current Preview</option>
+            <option value="2048">2048 px (High Web / Social)</option>
+            <option value="4096">4096 px (4K Print)</option>
+            <option value="0" selected>Full Original Resolution</option>
+          </select>
+          <p class="hint" id="exportHint">On iPhone, very large 48MP stacks may take a few extra seconds to re-render sequentially.</p>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnExportCancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="btnExportConfirm" type="button">Save Image</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- App scripts (ES Modules) -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

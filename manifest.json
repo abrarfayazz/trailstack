@@ -1,0 +1,18 @@
+{
+  "name": "TrailStack — Long Exposure Stacker",
+  "short_name": "TrailStack",
+  "description": "Stack multiple 30-second Night Mode photos locally in your browser into seamless star trails and long exposures with HEIC support, comet trails, and gap filling.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#07090d",
+  "theme_color": "#07090d",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
